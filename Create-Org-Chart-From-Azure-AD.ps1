@@ -3,8 +3,8 @@
 Builds an Excel org chart from Azure AD managers and their hierarchies.
 
 .DESCRIPTION
-Connects to Azure AD and gathers each specified manager’s hierarchy. Exports a master worksheet
-and one worksheet per team. Carries forward “Products” and “Role” values from any existing workbook,
+Connects to Azure AD and gathers each specified manager's hierarchy. Exports a master worksheet
+and one worksheet per team. Carries forward “Expertise” and “Role” values from any existing workbook,
 supports friendly Team Name mappings, applies global text wrap and vertical centering, and sets
 deterministic column widths. Writes to a temporary file and then replaces the destination to
 reduce file-lock issues (e.g., OneDrive).
@@ -17,7 +17,7 @@ Also used to derive the versioned output filename.
 One or more manager emails or UPNs to serve as roots of the exported hierarchy.
 
 .EXAMPLE
-.\Create-Org-Chart-From-Azure-AD.ps1 -ExcelFilePath "C:\Charts\Product Managers.xlsx" -Managers "alice@contoso.com","bob@contoso.com"
+.\Create-Org-Chart-From-Azure-AD.ps1 -ExcelFilePath "C:\Charts\All Team Members.xlsx" -Managers "alice@contoso.com","bob@contoso.com"
 #>
 
 [CmdletBinding()]
@@ -134,7 +134,7 @@ Returns a sanitized Excel worksheet name (valid chars, trimmed to 31, non-empty)
 function Resolve-UniqueSheetNames {
     <#
 .SYNOPSIS
-Ensures worksheet names are unique within Excel’s 31-character limit.
+Ensures worksheet names are unique within Excel's 31-character limit.
 #>
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string[]]$Names)
@@ -208,11 +208,9 @@ Auto-fits columns, then applies fixed widths for specific headers.
     $HeaderWidth = @{
         'Section'              = 20
         'Details'              = 50
-        'First Name'           = 18
-        'Last Name'            = 18
-        'Display Name'         = 25
+        'Display Name'         = 28
         'Email Address'        = 33
-        'Products'             = 40
+        'Expertise'            = 40
         'Role'                 = 30
         'Team'                 = 25
         'Manager Display Name' = 25
@@ -257,7 +255,7 @@ $DirectReportCache = @{}
 function Get-EmailLower {
     <#
 .SYNOPSIS
-Returns a user’s email address in lowercase (Mail, fallback to UPN).
+Returns a user's email address in lowercase (Mail, fallback to UPN).
 #>
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][object]$User)
@@ -351,7 +349,7 @@ Gets an AAD user by ObjectId or address with caching.
 function Get-ManagerCached {
     <#
 .SYNOPSIS
-Gets a user’s manager with caching.
+Gets a user's manager with caching.
 #>
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$ObjectId)
@@ -375,7 +373,7 @@ Gets a user’s manager with caching.
 function Get-DirectReportsCached {
     <#
 .SYNOPSIS
-Gets a user’s direct reports with caching.
+Gets a user's direct reports with caching.
 #>
     [CmdletBinding()]
     param([Parameter(Mandatory = $true)][string]$ObjectId)
@@ -413,7 +411,7 @@ Resolves a friendly team name for a manager from the Team Names map.
 function Get-UserHierarchy {
     <#
 .SYNOPSIS
-Recursively collects a user’s hierarchy for export rows.
+Recursively collects a user's hierarchy for export rows.
 #>
     [CmdletBinding()]
     param ([Parameter(Mandatory = $true)][object]$User)
@@ -431,12 +429,10 @@ Recursively collects a user’s hierarchy for export rows.
             }
 
             $record = [PSCustomObject]@{
-                'First Name'           = $dr.GivenName
-                'Last Name'            = $dr.Surname
                 'Display Name'         = $dr.DisplayName
                 'Email Address'        = (Get-EmailLower $dr)
                 'Country'              = $dr.Country
-                'Products'             = ''
+                'Expertise'            = ''
                 'Role'                 = ''
                 'Team'                 = $teamValue
                 'Manager Display Name' = $User.DisplayName
@@ -459,12 +455,10 @@ Returns an empty user row for header creation when data is empty.
     [CmdletBinding()]
     param()
     return [pscustomobject]@{
-        'First Name'           = ''
-        'Last Name'            = ''
         'Display Name'         = ''
         'Email Address'        = ''
         'Country'              = ''
-        'Products'             = ''
+        'Expertise'            = ''
         'Role'                 = ''
         'Team'                 = ''
         'Manager Display Name' = ''
@@ -476,19 +470,51 @@ Returns an empty user row for header creation when data is empty.
 function New-ReadmeRows {
     <#
 .SYNOPSIS
-Generates the README rows for guidance.
+Creates the README rows for end-users of the workbook.
 #>
     [CmdletBinding()]
     param()
+
     return @(
-        [pscustomobject]@{ Section = "What is this?"; Details = "An org chart built from Azure AD: a master sheet (Product Managers) plus per-team sheets. Versioning is automatic." }
-        [pscustomobject]@{ Section = "Safe edits"; Details = "Edit Products and Role on the individual team sheets. Changes carry forward and merge into the master sheet." }
-        [pscustomobject]@{ Section = "Team Names"; Details = "Use the 'Team Names' sheet to map a manager's email to a friendly Team Name. If blank, the manager's Display Name is used." }
-        [pscustomobject]@{ Section = "Abbreviations"; Details = "The Product Abbreviations sheet is copied in/out. If it didn't exist, a 2-column template is created." }
-        [pscustomobject]@{ Section = "Email key"; Details = "Matching uses Email Address (Mail or UPN fallback). UPNs will match if Mail is empty." }
-        [pscustomobject]@{ Section = "Sheet order"; Details = "README, Product Managers, Team sheets, Team Names, Product Abbreviations (last)." }
+        [pscustomobject]@{
+            Section = "What is this?"
+            Details = "This workbook shows the team structure synced from Azure AD. 'All Team Members' lists everyone; each team also has its own sheet."
+        }
+        [pscustomobject]@{
+            Section = "What can I safely edit?"
+            Details = "On the individual team sheets, you may edit ONLY the 'Expertise' and 'Role' columns. Your changes will be remembered and rolled up into 'All Team Members' next time."
+        }
+        [pscustomobject]@{
+            Section = "Do not edit"
+            Details = "Do not edit the 'All Team Members' sheet (it is regenerated). Avoid changing headers, column order, or adding/deleting columns on any sheet."
+        }
+        [pscustomobject]@{
+            Section = "Team names"
+            Details = "Use the 'Team Names' sheet to map a manager's email to a friendly team name. If left blank, the manager's Display Name is used for the team and sheet name."
+        }
+        [pscustomobject]@{
+            Section = "Abbreviations"
+            Details = "Use the 'Product Abbreviations' sheet to keep short codes and their full names. If it didn't exist, a 2-column template is created."
+        }
+        [pscustomobject]@{
+            Section = "How your edits persist"
+            Details = "Edits are matched by 'Email Address'. If Mail is empty, the user's UPN is used. Mailto hyperlinks are cleaned automatically so matches work."
+        }
+        [pscustomobject]@{
+            Section = "Multi-line entries"
+            Details = "You can add multiple lines in a cell (Alt+Enter). Cells are set to Wrap Text and vertical middle alignment."
+        }
+        [pscustomobject]@{
+            Section = "Updates & versioning"
+            Details = "Each run refreshes Azure AD data, merges your 'Expertise' and 'Role' edits by email, and saves a new version (vX.Y) with today's date. Old, unused team sheets may be removed."
+        }
+        [pscustomobject]@{
+            Section = "Sheet order"
+            Details = "README, All Team Members, Team sheets, Team Names, Product Abbreviations (last)."
+        }
     )
 }
+
 
 # ----------------------------------------------------------
 # Connect to Azure AD
@@ -500,9 +526,9 @@ Connect-AzureAD
 # ----------------------------------------------------------
 if (Test-Path $InputFile) {
     try {
-        $existingUsers = Import-Excel -Path $InputFile -WorksheetName "Product Managers" -ErrorAction SilentlyContinue
+        $existingUsers = Import-Excel -Path $InputFile -WorksheetName "All Team Members" -ErrorAction SilentlyContinue
     } catch {
-        Write-Error "Error importing 'Product Managers' from '$InputFile': $($_.Exception.Message)"
+        Write-Error "Error importing 'All Team Members' from '$InputFile': $($_.Exception.Message)"
         exit
     }
 } else {
@@ -578,7 +604,7 @@ foreach ($row in $TeamNames) {
 # ----------------------------------------------------------
 # Build carry-over map (from any existing team-like sheets)
 # ----------------------------------------------------------
-$CarryOver = @{}  # email -> @{ Products="..."; Role="..." }
+$CarryOver = @{}  # email -> @{ Expertise="..."; Role="..." }
 
 if (Test-Path $InputFile) {
     if (-not $inSheets) {
@@ -588,7 +614,7 @@ if (Test-Path $InputFile) {
             $inSheets = @() 
         }
     }
-    $exclude = @('README', 'Product Managers', 'Product Abbreviations', 'Team Names')
+    $exclude = @('README', 'Product Abbreviations', 'Team Names')
     $teamLikeSheets = $inSheets | Where-Object { $exclude -notcontains $_ }
 
     foreach ($sheet in $teamLikeSheets) {
@@ -605,10 +631,10 @@ if (Test-Path $InputFile) {
             if (-not $CarryOver.ContainsKey($email)) {
                 $CarryOver[$email] = @{} 
             }
-            if ($r.PSObject.Properties.Name -contains 'Products') {
-                $prodVal = [string]$r.Products
+            if ($r.PSObject.Properties.Name -contains 'Expertise') {
+                $prodVal = [string]$r.Expertise
                 if (-not [string]::IsNullOrWhiteSpace($prodVal)) {
-                    $CarryOver[$email]['Products'] = $prodVal 
+                    $CarryOver[$email]['Expertise'] = $prodVal 
                 }
             }
             if ($r.PSObject.Properties.Name -contains 'Role') {
@@ -643,12 +669,10 @@ foreach ($managerEmail in $Managers) {
     }
 
     $managerRecord = [PSCustomObject]@{
-        'First Name'           = $manager.GivenName
-        'Last Name'            = $manager.Surname
         'Display Name'         = $manager.DisplayName
         'Email Address'        = (Get-EmailLower $manager)
         'Country'              = $manager.Country
-        'Products'             = ''
+        'Expertise'            = ''
         'Role'                 = ''
         'Team'                 = $rootTeam
         'Manager Display Name' = if ($mgrManager) {
@@ -672,7 +696,7 @@ foreach ($managerEmail in $Managers) {
     $updatedUsers += Get-UserHierarchy -User $manager
 }
 
-# Merge carry-over Products/Role by email
+# Merge carry-over Expertise/Role by email
 foreach ($u in $updatedUsers) {
     $email = $u.'Email Address'
     if ([string]::IsNullOrWhiteSpace($email)) {
@@ -680,8 +704,8 @@ foreach ($u in $updatedUsers) {
     }
     if ($CarryOver.ContainsKey($email)) {
         $co = $CarryOver[$email]
-        if ($co.ContainsKey('Products')) {
-            $u.'Products' = $co['Products'] 
+        if ($co.ContainsKey('Expertise')) {
+            $u.'Expertise' = $co['Expertise'] 
         }
         if ($co.ContainsKey('Role')) {
             $u.'Role' = $co['Role'] 
@@ -690,7 +714,7 @@ foreach ($u in $updatedUsers) {
 }
 
 # Sort and group by team (sheet grouping)
-$updatedUsers = $updatedUsers | Sort-Object 'Manager Display Name', 'Last Name'
+$updatedUsers = $updatedUsers | Sort-Object 'Manager Display Name', 'Display Name'
 $teams = $updatedUsers | Group-Object -Property { $_.'Team' }
 
 # Resolve sanitized, unique sheet names for teams
@@ -701,7 +725,7 @@ for ($i = 0; $i -lt $teams.Count; $i++) {
 }
 
 # ----------------------------------------------------------
-# Export workbook (ORDER: README → Product Managers → Team sheets → Team Names → Product Abbreviations)
+# Export workbook (ORDER: README → All Team Members → Team sheets → Team Names → Product Abbreviations)
 # ----------------------------------------------------------
 
 # Build in a temporary file to reduce save conflicts
@@ -709,15 +733,15 @@ $tempFile = Join-Path $env:TEMP ([System.IO.Path]::GetFileName($OutputFile))
 
 # README
 Invoke-WithRetry {
-    Export-Excel -Path $tempFile -WorksheetName "README" -InputObject (New-ReadmeRows) -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Medium8'
+    Export-Excel -Path $tempFile -WorksheetName "README" -InputObject (New-ReadmeRows) -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Light9'
 }
 
-# Product Managers (ensure not empty)
+# All Team Members (ensure not empty)
 if (-not $updatedUsers -or $updatedUsers.Count -eq 0) {
     $updatedUsers = @(New-UserTemplateRow) 
 }
 Invoke-WithRetry {
-    Export-Excel -Path $tempFile -WorksheetName "Product Managers" -InputObject $updatedUsers -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Medium8'
+    Export-Excel -Path $tempFile -WorksheetName "All Team Members" -InputObject $updatedUsers -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Light9'
 }
 
 # Team sheets
@@ -729,20 +753,20 @@ foreach ($team in $teams) {
         @(New-UserTemplateRow) 
     }
     Invoke-WithRetry {
-        Export-Excel -Path $tempFile -WorksheetName $sheetName -InputObject $data -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Medium8'
+        Export-Excel -Path $tempFile -WorksheetName $sheetName -InputObject $data -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Light9'
     }
 }
 
 # Team Names (now at the end, just before Abbreviations)
 Invoke-WithRetry {
-    Export-Excel -Path $tempFile -WorksheetName "Team Names" -InputObject $TeamNames -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Medium8'
+    Export-Excel -Path $tempFile -WorksheetName "Team Names" -InputObject $TeamNames -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Light9'
 }
 
 # Remove legacy sheets not in the current set (keep desired final order members)
 if (Get-Command Get-ExcelSheetInfo -ErrorAction SilentlyContinue) {
     $allSheetsOut = Get-ExcelSheetInfo -Path $tempFile | Select-Object -ExpandProperty Name
     $newTeamSheetNames = $teams | ForEach-Object { $_.SafeSheetName }
-    $keepSheets = @("README", "Product Managers") + $newTeamSheetNames + @("Team Names", "Product Abbreviations")
+    $keepSheets = @("README", "All Team Members") + $newTeamSheetNames + @("Team Names", "Product Abbreviations")
     $sheetsToRemove = $allSheetsOut | Where-Object { $keepSheets -notcontains $_ }
     foreach ($sheet in $sheetsToRemove) {
         if (Get-Command Remove-Worksheet -ErrorAction SilentlyContinue) {
@@ -757,7 +781,7 @@ if (Get-Command Get-ExcelSheetInfo -ErrorAction SilentlyContinue) {
 
 # Product Abbreviations (last)
 Invoke-WithRetry {
-    Export-Excel -Path $tempFile -WorksheetName "Product Abbreviations" -InputObject $abbreviations -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Medium8'
+    Export-Excel -Path $tempFile -WorksheetName "Product Abbreviations" -InputObject $abbreviations -ClearSheet -AutoSize -FreezeTopRow -AutoFilter -TableStyle 'Light9'
 }
 
 # Global wrap + vertical centering (+auto-height nudge)
@@ -772,6 +796,6 @@ Invoke-WithRetry { Move-Item -LiteralPath $tempFile -Destination $OutputFile -Fo
 Write-Output @"
 Excel file updated successfully.
 README added. Team Names mapping applied for sheet names and Team column.
-Products & Role carried over from team sheets and merged into 'Product Managers'.
+Expertise & Role carried over from team sheets and merged into 'All Team Members'.
 New version file: $OutputFile
 "@

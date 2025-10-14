@@ -1,18 +1,19 @@
 # Create Org Chart from Azure AD (PowerShell)
 
-Generate a versioned Excel workbook that maps manager hierarchies from Azure AD into a master sheet **and** one sheet per team. The script preserves your edits to **Products** and **Role** across runs, applies clean formatting (wrap + vertical centering), and sets stable column widths so the file is readable out-of-the-box.
+Generate a versioned Excel workbook that maps manager hierarchies from Azure AD into a master **All Team Members** sheet **and** one sheet per team. The workbook preserves your edits to **Expertise** and **Role**, applies wrap + vertical centering, and sets stable column widths so it’s readable out-of-the-box.
 
 ---
 
 ## ✨ Features
 
-* **Azure AD → Excel**: Pulls managers and their full hierarchies (direct + indirect reports).
-* **Master + team sheets**: Creates a “Product Managers” master and one worksheet per team.
-* **Carries forward edits**: Preserves **Products** and **Role** values from previous workbook(s).
-* **Team naming**: Optional **Team Names** sheet maps manager emails → friendly team names.
-* **Versioned output**: Writes a new file each run (`<name> - vX.Y - yyyy.MM.dd.xlsx`).
-* **Formatting defaults**: Global wrap + vertical center; deterministic column widths.
-* **Lock-resistant I/O**: Writes to a temp file and replaces the destination with retry logic.
+- **Azure AD → Excel**: Pulls managers and their full hierarchies (direct + indirect reports).
+- **Master + team sheets**: Builds **All Team Members** and one worksheet per team.
+- **Carries forward edits**: Preserves **Expertise** and **Role** values from previous workbook(s).
+- **Team naming**: Optional **Team Names** sheet maps manager emails → friendly team names.
+- **Email-based matching**: Matches rows by **Email Address** (falls back to UPN if Mail is empty). Mailto hyperlinks are cleaned automatically.
+- **Versioned output**: Writes a new file each run (`<name> - vX.Y - yyyy.MM.dd.xlsx`).
+- **Formatting defaults**: Global wrap + vertical centering; deterministic column widths.
+- **Lock-resistant I/O**: Builds in a temp file and then replaces the destination with retry logic.
 
 ---
 
@@ -75,9 +76,9 @@ A new Excel file is created next to your input, with automatic versioning:
 ### Worksheet order
 
 1. **README**
-2. **Product Managers** (master list)
+2. **All Team Members** (master list)
 3. **Team sheets** (one per team)
-4. **Team Names** (mapping manager email → friendly team name)
+4. **Team Names** (manager email → friendly team name)
 5. **Product Abbreviations** (last)
 
 > The script writes to a **temporary file** first and then replaces the destination to minimize OneDrive/Excel lock issues.
@@ -96,9 +97,9 @@ A new Excel file is created next to your input, with automatic versioning:
   * Else, we use the manager’s `DisplayName`.
 
 * **Carry-over values**
-  The script collects previous values for **Products** and **Role** from any existing team sheets and merges them into the new export **by Email Address**.
+  The script collects previous **Expertise** and **Role** from existing team sheets and merges them into the new export **by Email Address** (fallback to UPN).
 
-  > This ensures your manual curation of ownership/roles is **never overwritten**.
+  > This ensures your manual curation of Expertise/Roles is **never overwritten**.
 
 * **Sheet names**
   Team sheet names are sanitized (Excel-safe, max 31 chars) and made unique (`" (2)"`, `" (3)"`, …) if necessary.
@@ -115,11 +116,9 @@ A new Excel file is created next to your input, with automatic versioning:
 | -------------------- | ----: |
 | Section              |    20 |
 | Details              |    50 |
-| First Name           |    18 |
-| Last Name            |    18 |
 | Display Name         |    25 |
 | Email Address        |    33 |
-| Products             |    40 |
+| Expertise            |    40 |
 | Role                 |    30 |
 | Team                 |    25 |
 | Manager Display Name |    25 |
@@ -187,7 +186,7 @@ All rows (manager + reports). **Do not edit** here; instead, use team sheets for
 
 Per team lists. **Edit here**:
 
-* **Products** — e.g., comma-separated product ownership
+* **Expertise** — e.g., skills, products, scopes
 * **Role** — e.g., PM, TPM, Lead PM
 
 ### Team Names
@@ -216,4 +215,4 @@ A: Not this version. It relies on Windows PowerShell and the **AzureAD** module.
 A: Inside `Optimize-ExcelLayout` in the `$HeaderWidth` map.
 
 **Q: The sheet order is wrong after a rerun.**
-A: The script reconstructs sheets in this order: **README → Product Managers → Team sheets → Team Names → Product Abbreviations**. If you manually move sheets, they may be repositioned on the next run.
+A: The script reconstructs sheets in this order: **README → All Team Members → Team sheets → Team Names → Product Abbreviations**. If you manually move sheets, they may be repositioned on the next run.
