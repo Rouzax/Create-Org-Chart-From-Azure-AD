@@ -70,7 +70,7 @@ Sign in permission in Azure AD must allow reading users, their managers, and dir
 A new Excel file is created next to your input, with automatic versioning:
 
 ```
-<ProductName> - v0.4 - 2025.09.30.xlsx
+<Team Org Chart> - v0.4 - 2025.09.30.xlsx
 ```
 
 ### Worksheet order
@@ -178,7 +178,7 @@ A new Excel file is created next to your input, with automatic versioning:
 
 Quick guide: what to edit, what not to edit, where values are carried over, and the final sheet order.
 
-### Product Managers (master)
+### All Team Members (master)
 
 All rows (manager + reports). **Do not edit** here; instead, use team sheets for **Products** and **Role**.
 
